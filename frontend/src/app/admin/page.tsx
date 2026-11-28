@@ -1,7 +1,7 @@
 ﻿'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -45,6 +45,7 @@ export default function AdminPage() {
   const [loginForm, setLoginForm] = useState({ email: '', password: '' });
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [stats, setStats] = useState(emptyStats);
   const [listings, setListings] = useState<Listing[]>([]);
@@ -54,6 +55,54 @@ export default function AdminPage() {
   const [expandedCard, setExpandedCard] = useState<string | null>('Total users');
   const [adminUsername, setAdminUsername] = useState('admin');
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
+
+  const loadAdminDashboard = useCallback(async (token: string) => {
+    const headers = { Authorization: `Bearer ${token}` };
+    const [meData, dashboard, listingData, activityData] = await Promise.all([
+      fetch(`${API_URL}/auth/me`, { headers }).then(readApiResponse),
+      fetch(`${API_URL}/admin/dashboard`, { headers }).then(readApiResponse),
+      fetch(`${API_URL}/admin/listings`, { headers }).then(readApiResponse),
+      fetch(`${API_URL}/admin/activity`, { headers }).then(readApiResponse),
+    ]);
+    const user = meData.user as AdminUser;
+    if (user?.role !== 'admin') {
+      throw new Error('This account does not have admin access. Sign in with an admin account to continue.');
+    }
+    if (dashboard.message) throw new Error(dashboard.message);
+
+    setAdminUser(user);
+    setAdminUsername(user.username || user.name || 'admin');
+    setStats(dashboard.stats || emptyStats);
+    setListings(listingData.listings || []);
+    setActivity(activityData.logs || []);
+    setError('');
+    setIsAuthenticated(true);
+  }, []);
+
+  useEffect(() => {
+    const restoreAdminSession = async () => {
+      const token = localStorage.getItem('roomfinder_token');
+      if (token) {
+        try {
+          await loadAdminDashboard(token);
+        } catch (restoreError) {
+          const status = restoreError && typeof restoreError === 'object' && 'status' in restoreError
+            ? restoreError.status
+            : undefined;
+          if (status === 401 || status === 403) {
+            localStorage.removeItem('roomfinder_token');
+            localStorage.removeItem('roomfinder_user');
+          }
+          setLoginError(restoreError instanceof TypeError
+            ? `Cannot reach the server at ${API_URL}. Start the backend and try again.`
+            : restoreError instanceof Error ? restoreError.message : 'Unable to restore admin session.');
+        }
+      }
+      setAuthChecking(false);
+    };
+
+    void restoreAdminSession();
+  }, [loadAdminDashboard]);
 
   const handleAdminLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -72,35 +121,45 @@ export default function AdminPage() {
         throw new Error('This account does not have admin access. Sign in with an admin account to continue.');
       }
 
-      const token = data.token;
-      const headers = { Authorization: `Bearer ${token}` };
-      const [meData, dashboard, listingData, activityData] = await Promise.all([
-        fetch(`${API_URL}/auth/me`, { headers }).then(readApiResponse),
-        fetch(`${API_URL}/admin/dashboard`, { headers }).then(readApiResponse),
-        fetch(`${API_URL}/admin/listings`, { headers }).then(readApiResponse),
-        fetch(`${API_URL}/admin/activity`, { headers }).then(readApiResponse),
-      ]);
-      const user = meData.user as AdminUser;
-      if (user?.role !== 'admin') {
-        throw new Error('This account does not have admin access. Sign in with an admin account to continue.');
-      }
-      if (dashboard.message) throw new Error(dashboard.message);
-
-      setAdminUser(user);
-      setAdminUsername(user.username || user.name || 'admin');
-      setStats(dashboard.stats || emptyStats);
-      setListings(listingData.listings || []);
-      setActivity(activityData.logs || []);
+      await loadAdminDashboard(data.token);
       localStorage.setItem('roomfinder_token', data.token);
       localStorage.setItem('roomfinder_user', JSON.stringify(data.user));
-      setError('');
-      setIsAuthenticated(true);
     } catch (loginRequestError) {
       setLoginError(loginRequestError instanceof TypeError
         ? `Cannot reach the server at ${API_URL}. Start the backend and try again.`
         : loginRequestError instanceof Error ? loginRequestError.message : 'Unable to sign in.');
     } finally {
       setLoginLoading(false);
+      setLoading(false);
+    }
+  };
+
+  const handleRefresh = async () => {
+    const token = localStorage.getItem('roomfinder_token');
+    if (!token) {
+      setIsAuthenticated(false);
+      setLoginError('Your admin session has expired. Please sign in again.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await loadAdminDashboard(token);
+    } catch (refreshError) {
+      const status = refreshError && typeof refreshError === 'object' && 'status' in refreshError
+        ? refreshError.status
+        : undefined;
+      if (status === 401 || status === 403) {
+        localStorage.removeItem('roomfinder_token');
+        localStorage.removeItem('roomfinder_user');
+        setIsAuthenticated(false);
+        setLoginError('Your admin session has expired. Please sign in again.');
+        return;
+      }
+      setError(refreshError instanceof TypeError
+        ? `Cannot reach the server at ${API_URL}. Start the backend and try again.`
+        : refreshError instanceof Error ? refreshError.message : 'Unable to refresh dashboard.');
+    } finally {
       setLoading(false);
     }
   };
@@ -448,13 +507,17 @@ export default function AdminPage() {
     }
   };
 
+  if (authChecking) {
+    return <main className="flex min-h-screen items-center justify-center bg-[#f6f5f6] text-sm text-slate-600">Checking admin session...</main>;
+  }
+
   if (!isAuthenticated) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f6f5f6] px-4 py-10 text-slate-900">
         <section className="w-full max-w-md rounded-[28px] border border-slate-200 bg-white p-8 shadow-[0_16px_40px_rgba(15,23,42,0.08)] sm:p-10">
           <Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900">
             <Home className="h-4 w-4" />
-            Home
+            Room Finder
           </Link>
           <div className="mt-8 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#fff1f5] text-[#ff3f6c]">
             <ShieldCheck className="h-6 w-6" />
@@ -575,9 +638,9 @@ export default function AdminPage() {
               </div>
 
               <div className="flex items-center gap-3 self-end lg:self-auto">
-                <button type="button" onClick={() => window.location.reload()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 hover:border-slate-300">
-                  <RefreshCw className="h-4 w-4" />
-                  Refresh
+                <button type="button" onClick={handleRefresh} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-700 hover:border-slate-300 disabled:cursor-wait disabled:opacity-60">
+                  <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                  {loading ? 'Refreshing...' : 'Refresh'}
                 </button>
                 <button type="button" onClick={() => setError('Notifications panel opened successfully.')} className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300">
                   <Bell className="h-4 w-4" />

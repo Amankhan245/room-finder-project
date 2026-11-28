@@ -17,6 +17,7 @@ const navItems = [
 ];
 
 const budgetRanges: Record<string, [number, number]> = {
+  'Any budget': [0, Number.MAX_SAFE_INTEGER],
   '₹3k - ₹8k': [3000, 8000],
   '₹3k - ₹5k': [3000, 5000],
   '₹5k - ₹8k': [5000, 8000],
@@ -28,6 +29,7 @@ export default function HomePage() {
   const [selectedLocation, setSelectedLocation] = useState('Choose locality');
   const [selectedBudget, setSelectedBudget] = useState('₹3k - ₹8k');
   const [selectedRoomType, setSelectedRoomType] = useState('Single Room');
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [loggedInUser, setLoggedInUser] = useState<{ name: string; username: string } | null>(null);
@@ -119,10 +121,11 @@ export default function HomePage() {
     return rooms.filter((room) => {
       const matchesLocation = selectedLocation === 'Choose locality' || room.location === selectedLocation;
       const matchesBudget = room.rent >= minBudget && room.rent <= maxBudget;
-      const matchesType = room.roomType === selectedRoomType;
-      return matchesLocation && matchesBudget && matchesType;
+      const matchesType = selectedRoomType === 'Any room type' || room.roomType === selectedRoomType;
+      const matchesVerification = !verifiedOnly || room.ownerDetails?.isVerified === true;
+      return matchesLocation && matchesBudget && matchesType && matchesVerification;
     });
-  }, [rooms, selectedBudget, selectedLocation, selectedRoomType]);
+  }, [rooms, selectedBudget, selectedLocation, selectedRoomType, verifiedOnly]);
 
   const visibleRooms = hasSearched ? filteredRooms : rooms;
 
@@ -131,6 +134,25 @@ export default function HomePage() {
   }
 
   const handleSearch = () => {
+    setVerifiedOnly(false);
+    setHasSearched(true);
+    document.getElementById('find-rooms')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const browseVerifiedRooms = () => {
+    setSelectedLocation('Choose locality');
+    setSelectedBudget('Any budget');
+    setSelectedRoomType('Any room type');
+    setVerifiedOnly(true);
+    setHasSearched(true);
+    document.getElementById('find-rooms')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const browseAllPrices = () => {
+    setSelectedLocation('Choose locality');
+    setSelectedBudget('Any budget');
+    setSelectedRoomType('Any room type');
+    setVerifiedOnly(false);
     setHasSearched(true);
     document.getElementById('find-rooms')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
@@ -230,6 +252,7 @@ export default function HomePage() {
                     <option>₹3k - ₹5k</option>
                     <option>₹5k - ₹8k</option>
                     <option>₹8k+</option>
+                    <option>Any budget</option>
                   </select>
                 </div>
                 <div className="min-w-0 rounded-xl px-4 py-2 transition hover:bg-slate-50 sm:rounded-full sm:border-l sm:border-slate-200">
@@ -239,6 +262,7 @@ export default function HomePage() {
                     onChange={(event) => setSelectedRoomType(event.target.value)}
                     className="w-full cursor-pointer bg-transparent text-sm text-slate-500 outline-none"
                   >
+                    <option>Any room type</option>
                     <option>Single Room</option>
                     <option>Double Room</option>
                     <option>PG Room</option>
@@ -291,43 +315,43 @@ export default function HomePage() {
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {[
-            { name: 'Lalpur', count: 18, budget: '₹3k - ₹5k' },
-            { name: 'Ratu Road', count: 24, budget: '₹5k - ₹8k' },
-            { name: 'Harmu', count: 14, budget: '₹4k - ₹6k' },
-            { name: 'Morabadi', count: 10, budget: '₹6k - ₹9k' },
-            { name: 'Kanke Road', count: 20, budget: '₹3k - ₹6k' },
-            { name: 'Bariatu', count: 14, budget: '₹4k - ₹7k' },
-            { name: 'Doranda', count: 17, budget: '₹6k - ₹10k' },
-            { name: 'Main Road', count: 10, budget: '₹2.5k - ₹5k' },
-            { name: 'Upper Bazar', count: 22, budget: '₹4k - ₹8k' },
-            { name: 'Kokar', count: 14, budget: '₹3k - ₹7k' },
-          ].map((area) => (
-            <button
-              key={area.name}
-              type="button"
-              onClick={() => {
-                setSelectedLocation(area.name);
-                setHasSearched(true);
-                document.getElementById('find-rooms')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-              className="group rounded-xl border border-slate-200 bg-white p-3 text-left transition duration-200 hover:border-slate-400 hover:shadow-md"
-            >
-              <div className="mb-3 flex items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-500 transition group-hover:bg-rose-100">
-                  <MapPin className="h-5 w-5" />
+          {locations.map((name) => {
+            const areaRooms = rooms.filter((room) => room.location === name);
+            const lowestRent = areaRooms.length
+              ? Math.min(...areaRooms.map((room) => room.rent))
+              : null;
+
+            return (
+              <button
+                key={name}
+                type="button"
+                disabled={areaRooms.length === 0}
+                onClick={() => {
+                  setSelectedLocation(name);
+                  setSelectedBudget('Any budget');
+                  setSelectedRoomType('Any room type');
+                  setVerifiedOnly(false);
+                  setHasSearched(true);
+                  document.getElementById('find-rooms')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="group rounded-xl border border-slate-200 bg-white p-3 text-left transition duration-200 hover:border-slate-400 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:shadow-none"
+              >
+                <div className="mb-3 flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-50 text-rose-500 transition group-hover:bg-rose-100">
+                    <MapPin className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <span className="block font-semibold text-slate-900">{name}</span>
+                    <span className="text-sm text-slate-500">{areaRooms.length} {areaRooms.length === 1 ? 'room' : 'rooms'} available</span>
+                  </div>
                 </div>
-                <div>
-                  <span className="block font-semibold text-slate-900">{area.name}</span>
-                  <span className="text-sm text-slate-500">{area.count} room options</span>
+                <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm text-slate-600">
+                  <span>{lowestRent === null ? 'No rooms listed yet' : `From ₹${lowestRent.toLocaleString()}`}</span>
+                  {lowestRent !== null && <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-1 group-hover:text-rose-500" />}
                 </div>
-              </div>
-              <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm text-slate-600">
-                <span>From {area.budget}</span>
-                <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-1 group-hover:text-rose-500" />
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -349,16 +373,18 @@ export default function HomePage() {
             <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
               <p className="text-xl font-semibold text-slate-800">No rooms found just yet</p>
               <p className="mt-2 text-sm text-slate-500">Try another location, budget range, or room type.</p>
-              <button type="button" onClick={() => { setSelectedLocation('Choose locality'); setSelectedBudget('₹3k - ₹8k'); setSelectedRoomType('Single Room'); setHasSearched(false); }} className="mt-5 rounded-full border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-900">Clear search</button>
+              <button type="button" onClick={() => { setSelectedLocation('Choose locality'); setSelectedBudget('Any budget'); setSelectedRoomType('Any room type'); setVerifiedOnly(false); setHasSearched(false); }} className="mt-5 rounded-full border border-slate-300 px-5 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-900">Clear filters</button>
             </div>
           ) : (
             <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {visibleRooms.map((room) => (
                 <article key={room._id} className="group min-w-0">
                   <div className="relative overflow-hidden rounded-xl bg-slate-100">
-                    <img src={room.images[0]} alt={room.title} className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                    <Link href={`/rooms/${room._id}`} aria-label={`View ${room.title}`} className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2">
+                      <img src={room.images[0]} alt={room.title} className="aspect-[4/3] w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                      {room.ownerDetails?.isVerified && <span className="absolute left-3 top-3 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm">Verified stay</span>}
+                    </Link>
                     <button type="button" onClick={() => toggleSavedRoom(room._id)} aria-label={savedRoomIds.includes(room._id) ? `Unsave ${room.title}` : `Save ${room.title}`} className="absolute right-3 top-3 rounded-full p-2 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] transition hover:scale-110"><Heart className={`h-6 w-6 ${savedRoomIds.includes(room._id) ? 'fill-rose-500 text-rose-500' : 'fill-black/30'}`} /></button>
-                    {room.ownerDetails?.isVerified && <span className="absolute left-3 top-3 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-sm">Verified stay</span>}
                   </div>
                   <div className="pt-3">
                     <div className="flex items-start justify-between gap-3">
@@ -380,21 +406,36 @@ export default function HomePage() {
 
       <section id="map" className="mx-auto max-w-[1440px] px-5 pb-10 pt-14 sm:px-8">
         <div className="grid gap-6 md:grid-cols-3">
-          <div className="rounded-2xl bg-slate-50 p-7">
-            <Users className="mb-4 h-7 w-7 text-rose-500" />
+          <article className="group flex flex-col rounded-2xl border border-slate-100 bg-slate-50 p-7 transition duration-200 hover:-translate-y-1 hover:border-rose-100 hover:bg-white hover:shadow-lg">
+            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-500 transition group-hover:bg-rose-100">
+              <Users className="h-6 w-6" />
+            </div>
             <h3 className="text-xl font-semibold">Verified owners</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Every listing is reviewed for authenticity and quality standards.</p>
-          </div>
-          <div className="rounded-2xl bg-slate-50 p-7">
-            <CheckCircle2 className="mb-4 h-7 w-7 text-rose-500" />
+            <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">Every listing is reviewed for authenticity and quality standards.</p>
+            <button type="button" onClick={browseVerifiedRooms} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-rose-600 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2">
+              Browse verified rooms <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+            </button>
+          </article>
+          <article className="group flex flex-col rounded-2xl border border-slate-100 bg-slate-50 p-7 transition duration-200 hover:-translate-y-1 hover:border-rose-100 hover:bg-white hover:shadow-lg">
+            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-500 transition group-hover:bg-rose-100">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
             <h3 className="text-xl font-semibold">Transparent pricing</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">See rent, deposit, room details and amenities before contacting owners.</p>
-          </div>
-          <div className="rounded-2xl bg-slate-50 p-7">
-            <MapPin className="mb-4 h-7 w-7 text-rose-500" />
+            <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">Compare monthly rent, then open a room to check its deposit and details before contacting the owner.</p>
+            <button type="button" onClick={browseAllPrices} className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-rose-600 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2">
+              Compare room prices <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+            </button>
+          </article>
+          <article className="group flex flex-col rounded-2xl border border-slate-100 bg-slate-50 p-7 transition duration-200 hover:-translate-y-1 hover:border-rose-100 hover:bg-white hover:shadow-lg">
+            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-50 text-rose-500 transition group-hover:bg-rose-100">
+              <MapPin className="h-6 w-6" />
+            </div>
             <h3 className="text-xl font-semibold">Neighbourhood-first search</h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">Find rentals near colleges, transport and markets across Ranchi.</p>
-          </div>
+            <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">Choose an area in Ranchi to see available room options and local price ranges.</p>
+            <a href="#locations" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-rose-600 hover:text-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2">
+              Explore neighbourhoods <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+            </a>
+          </article>
         </div>
       </section>
 
