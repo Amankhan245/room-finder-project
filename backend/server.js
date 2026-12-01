@@ -11,6 +11,7 @@ let httpServer;
 let isShuttingDown = false;
 const allowedOrigins = [
   'https://room-finder-project-xi.vercel.app',
+  'https://room-finder-project-eenp-fo4krwmn1-amankhan83462-3295s-projects.vercel.app',
   'http://localhost:3000'
 ];
 app.use(cors({
