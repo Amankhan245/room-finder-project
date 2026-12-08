@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Room = require('../models/Room');
+const { ensureAdminAccount } = require('./adminAccount');
 
 const roomImages = [
   'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?auto=format&fit=crop&w=1200&q=80',
@@ -222,19 +223,11 @@ const roomTemplates = [
 ];
 
 const seedDatabase = async () => {
-  const adminExists = await User.findOne({ email: 'admin@roomfinder.local' });
-  if (!adminExists) {
-    const password = await bcrypt.hash('Admin@123', 10);
-    await User.create({
-      name: 'Room Finder Admin',
-      email: 'admin@roomfinder.local',
-      phone: '9876543210',
-      password,
-      role: 'admin',
-      accountStatus: 'active',
-      verificationStatus: 'verified'
-    });
-  }
+  await ensureAdminAccount(User, {
+    email: process.env.ADMIN_EMAIL,
+    password: process.env.ADMIN_PASSWORD,
+    production: process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL),
+  });
 
   const ownerExists = await User.findOne({ email: 'owner@roomfinder.local' });
   if (!ownerExists) {

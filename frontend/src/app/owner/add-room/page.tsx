@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useState } from 'react';
 import { Home, Plus, ShieldCheck } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
@@ -28,12 +28,24 @@ const initialForm = {
 };
 
 export default function AddRoomPage() {
-  const [form, setForm] = useState(initialForm);
+  const [form, setForm] = useState(() => {
+    if (typeof window === 'undefined') return initialForm;
+    try {
+      const user = JSON.parse(localStorage.getItem('roomfinder_user') || 'null');
+      return {
+        ...initialForm,
+        contactName: user?.name || '',
+        contactPhone: user?.phone || '',
+        contactEmail: user?.email || '',
+      };
+    } catch {
+      return initialForm;
+    }
+  });
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
-  const [isOwner, setIsOwner] = useState(false);
 
   const handleImageSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
@@ -71,15 +83,15 @@ export default function AddRoomPage() {
     }
   };
 
-  useEffect(() => {
+  const [isOwner] = useState(() => {
+    if (typeof window === 'undefined') return false;
     try {
       const user = JSON.parse(localStorage.getItem('roomfinder_user') || 'null');
-      setIsOwner(user?.role === 'owner' && Boolean(localStorage.getItem('roomfinder_token')));
-      if (user) setForm((previous) => ({ ...previous, contactName: user.name || '', contactPhone: user.phone || '', contactEmail: user.email || '' }));
+      return user?.role === 'owner' && Boolean(localStorage.getItem('roomfinder_token'));
     } catch {
-      setIsOwner(false);
+      return false;
     }
-  }, []);
+  });
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = event.target;

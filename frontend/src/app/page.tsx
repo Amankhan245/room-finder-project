@@ -31,13 +31,35 @@ export default function HomePage() {
   const [selectedRoomType, setSelectedRoomType] = useState('Single Room');
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [loggedInUser, setLoggedInUser] = useState<{ name: string; username: string } | null>(null);
-  const [isOwner, setIsOwner] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [authChecked, setAuthChecked] = useState(false);
+  const [isLoggedIn, setIsLoggedIn] = useState(() => typeof window !== 'undefined' && Boolean(localStorage.getItem('roomfinder_token')));
+  const [loggedInUser, setLoggedInUser] = useState<{ name: string; username: string } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const user = JSON.parse(localStorage.getItem('roomfinder_user') || 'null');
+      if (user && typeof user.username === 'string') {
+        return { name: typeof user.name === 'string' ? user.name : user.username, username: user.username };
+      }
+    } catch {}
+    return null;
+  });
+  const [isOwner] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const user = JSON.parse(localStorage.getItem('roomfinder_user') || 'null');
+      return user?.role === 'owner';
+    } catch {
+      return false;
+    }
+  });
   const [rooms, setRooms] = useState(demoRooms);
-  const [savedRoomIds, setSavedRoomIds] = useState<string[]>([]);
+  const [savedRoomIds, setSavedRoomIds] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      return JSON.parse(localStorage.getItem('roomfinder_saved_rooms') || '[]');
+    } catch {
+      return [];
+    }
+  });
 
   useEffect(() => {
     if (!localStorage.getItem('roomfinder_token')) {
@@ -45,29 +67,10 @@ export default function HomePage() {
       return;
     }
 
-    setIsLoggedIn(true);
-    try {
-      const user = JSON.parse(localStorage.getItem('roomfinder_user') || 'null');
-      if (user && typeof user.username === 'string') {
-        setLoggedInUser({
-          name: typeof user.name === 'string' ? user.name : user.username,
-          username: user.username,
-        });
-      } else {
-        setLoggedInUser(null);
-      }
-      setIsOwner(user?.role === 'owner');
-      setIsAdmin(user?.role === 'admin');
-    } catch {
-      setLoggedInUser(null);
-      setIsOwner(false);
-      setIsAdmin(false);
-    }
-    setAuthChecked(true);
   }, [router]);
 
   useEffect(() => {
-    if (!authChecked) return;
+    if (!isLoggedIn) return;
 
     fetch(`${API_URL}/rooms`)
       .then(async (response) => {
@@ -78,15 +81,7 @@ export default function HomePage() {
       .catch(() => {
         setRooms(demoRooms);
       });
-  }, [authChecked]);
-
-  useEffect(() => {
-    try {
-      setSavedRoomIds(JSON.parse(localStorage.getItem('roomfinder_saved_rooms') || '[]'));
-    } catch {
-      setSavedRoomIds([]);
-    }
-  }, []);
+  }, [isLoggedIn]);
 
   const toggleSavedRoom = async (roomId: string) => {
     const isSaved = savedRoomIds.includes(roomId);
@@ -128,10 +123,6 @@ export default function HomePage() {
   }, [rooms, selectedBudget, selectedLocation, selectedRoomType, verifiedOnly]);
 
   const visibleRooms = hasSearched ? filteredRooms : rooms;
-
-  if (!authChecked) {
-    return <main className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">Checking your account...</main>;
-  }
 
   const handleSearch = () => {
     setVerifiedOnly(false);

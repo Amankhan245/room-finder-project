@@ -2,29 +2,25 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Home, Building2, Mail, UserRound, LockKeyhole, Phone } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(() => ({
     name: '',
     email: '',
     phone: '',
     password: '',
     confirmPassword: '',
-    role: 'student',
-  });
+    role: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('role') === 'owner'
+      ? 'owner'
+      : 'student',
+  }));
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('role') === 'owner') {
-      setForm((previous) => ({ ...previous, role: 'owner' }));
-    }
-  }, []);
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = event.target;

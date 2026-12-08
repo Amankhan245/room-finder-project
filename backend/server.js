@@ -14,11 +14,13 @@ const allowedOrigins = [
   'https://room-finder-project-eenp-fo4krwmn1-amankhan83462-3295s-projects.vercel.app',
   'https://room-finder-project-iiup-jtd1szp7v-amankhan83462-3295s-projects.vercel.app',
   'https://room-finder-project-iiup.vercel.app',
-  'http://localhost:3000'
-];
+  'http://localhost:3000',
+  process.env.CLIENT_URL,
+  process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+].filter(Boolean);
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
+    if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -29,6 +31,10 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan('dev'));
+
+app.get('/', (req, res) => {
+  res.json({ status: 'ok', message: 'Room Finder API is running', health: '/api/health' });
+});
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', message: 'Room Finder API is running' });
@@ -52,7 +58,11 @@ app.use((err, req, res, next) => {
 });
 
 const startServer = async () => {
-  await connectDB();
+  await connectDB({
+    fallbackDbPath: process.env.FALLBACK_DB_PATH || (process.env.MONGODB_URI
+      ? undefined
+      : require('path').join(__dirname, 'data', 'mongodb')),
+  });
   await seedDatabase();
   httpServer = app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
@@ -67,9 +77,10 @@ const shutdown = async () => {
   process.exit(0);
 };
 
-process.once('SIGINT', shutdown);
-process.once('SIGTERM', shutdown);
-
-startServer();
+if (require.main === module) {
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+  startServer();
+}
 
 module.exports = app;
